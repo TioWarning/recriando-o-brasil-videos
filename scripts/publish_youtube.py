@@ -2,7 +2,8 @@
 
 Uso (no GitHub Actions): python scripts/publish_youtube.py queue/epNN.json
 O JSON da fila tem: video (caminho do MP4 no repo), title, description, tags,
-publish_at (ISO com fuso, ex. 2026-11-25T11:30:00-03:00). Espera até publish_at,
+category_id, kind ("short" | "long"), thumbnail (opcional, JPG/PNG ≤2 MB, só longos),
+video_parts (opcional: lista de partes em ordem, juntadas em `video`), publish_at (ISO com fuso, ex. 2026-11-25T11:30:00-03:00). Espera até publish_at,
 sobe o vídeo público, marca conteúdo sintético (IA) e grava published/epNN.json.
 
 Credenciais (secrets do GitHub, nunca no repositório):
@@ -20,6 +21,17 @@ name = os.path.splitext(os.path.basename(job_path))[0]
 out_path = f"published/{name}.json"
 if os.path.exists(out_path):
     print(f"{name} já foi publicado ({out_path}); nada a fazer."); sys.exit(0)
+
+# 0) vídeo grande dividido em partes (< 100 MB cada, limite do GitHub): junta na ordem
+if job.get("video_parts") and not os.path.exists(job["video"]):
+    with open(job["video"], "wb") as out:
+        for part in job["video_parts"]:
+            with open(part, "rb") as f:
+                while True:
+                    b = f.read(8 * 1024 * 1024)
+                    if not b: break
+                    out.write(b)
+    print("partes juntadas em", job["video"], os.path.getsize(job["video"]), "bytes", flush=True)
 
 # 1) espera o horário
 when = dt.datetime.fromisoformat(job["publish_at"])
@@ -67,8 +79,19 @@ if not v.get("containsSyntheticMedia"):
     yt.videos().update(part="status", body={"id": video_id, "status": body["status"]}).execute()
     v = yt.videos().list(part="status", id=video_id).execute()["items"][0]["status"]
 
+# 4) thumbnail (vídeos longos; opcional). Falha aqui não derruba a publicação.
+thumb_ok = None
+if job.get("thumbnail"):
+    try:
+        yt.thumbnails().set(videoId=video_id, media_body=MediaFileUpload(job["thumbnail"], mimetype="image/jpeg" if job["thumbnail"].lower().endswith((".jpg", ".jpeg")) else "image/png")).execute()
+        thumb_ok = True; print("thumbnail ok", flush=True)
+    except HttpError as e:
+        thumb_ok = f"erro: {e}"; print(f"thumbnail falhou: {e}", flush=True)
+
+is_long = job.get("kind") == "long"
 os.makedirs("published", exist_ok=True)
-json.dump({"episode": name, "youtube_id": video_id, "url": f"https://www.youtube.com/shorts/{video_id}",
+json.dump({"episode": name, "youtube_id": video_id, "kind": job.get("kind", "short"), "thumbnail": thumb_ok,
+           "url": f"https://www.youtube.com/{'watch?v=' if is_long else 'shorts/'}{video_id}",
            "published_at": dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds"),
            "title": job["title"], "status": v}, open(out_path, "w", encoding="utf-8"), ensure_ascii=False, indent=2)
 print("ok:", out_path)
