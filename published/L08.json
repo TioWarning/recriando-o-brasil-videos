@@ -1,0 +1,15 @@
+{
+  "episode": "L08",
+  "youtube_id": "bQb1MrJUiHU",
+  "kind": "long",
+  "thumbnail": true,
+  "url": "https://www.youtube.com/watch?v=bQb1MrJUiHU",
+  "published_at": "2026-12-18T20:00:09+00:00",
+  "title": "BANDEIRANTES e o OURO: a corrida que mudou o Brasil | História do Brasil",
+  "status": {
+    "uploadStatus": "uploaded",
+    "privacyStatus": "public",
+    "selfDeclaredMadeForKids": false
+  },
+  "nota": "gravado à mão pela tarefa dos longos: o workflow (run 50361380940) publicou o vídeo e a thumbnail, mas o push de published/L08.json falhou por erro de rede do GitHub Actions"
+}
